@@ -5,7 +5,7 @@
            },
     "id":  "hypermegahack.megahack",
     "name":  "MegaHack",
-    "version":  "v1.7.0",
+    "version":  "v1.8.0",
     "developer":  "hypermegahack",
     "description":  "In-game hack menu: noclip, bot, speedhack, hitboxes and input recording/replay.",
     "links":  {
@@ -173,6 +173,18 @@
                                         "description":  "Restarts instantly after death.",
                                         "name":  "Auto retry",
                                         "type":  "bool"
-                                    }
+                                    },
+                     "layout-mode":  {
+                                         "default":  false,
+                                         "description":  "Hides background, ground and particles.",
+                                         "name":  "Layout mode",
+                                         "type":  "bool"
+                                     },
+                     "freeze-time":  {
+                                         "default":  false,
+                                         "description":  "Stops the level clock.",
+                                         "name":  "Freeze time",
+                                         "type":  "bool"
+                                     }
                  }
 }

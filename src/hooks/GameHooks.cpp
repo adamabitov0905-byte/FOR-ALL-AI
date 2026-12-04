@@ -85,14 +85,16 @@ class $modify(MHPlayLayer, PlayLayer) {
 
     // Visual toggles: every option simply flips visibility of a game layer.
     void applyVisuals() {
+        bool layout = mh::enabled(mh::Hack::LayoutMode);
+
         if (this->m_background) {
-            this->m_background->setVisible(!mh::enabled(mh::Hack::HideBackground));
+            this->m_background->setVisible(!(layout || mh::enabled(mh::Hack::HideBackground)));
         }
         if (this->m_groundLayer) {
-            this->m_groundLayer->setVisible(!mh::enabled(mh::Hack::HideGround));
+            this->m_groundLayer->setVisible(!(layout || mh::enabled(mh::Hack::HideGround)));
         }
         if (this->m_groundLayer2) {
-            this->m_groundLayer2->setVisible(!mh::enabled(mh::Hack::HideGround));
+            this->m_groundLayer2->setVisible(!(layout || mh::enabled(mh::Hack::HideGround)));
         }
         if (this->m_objectLayer) {
             this->m_objectLayer->setVisible(!mh::enabled(mh::Hack::HideObjects));
@@ -101,7 +103,7 @@ class $modify(MHPlayLayer, PlayLayer) {
             this->m_uiLayer->setVisible(!mh::enabled(mh::Hack::HideUI));
         }
 
-        bool particles = !mh::enabled(mh::Hack::NoParticles);
+        bool particles = !(layout || mh::enabled(mh::Hack::NoParticles));
         if (this->m_particleLayerT1) this->m_particleLayerT1->setVisible(particles);
         if (this->m_particleLayerT2) this->m_particleLayerT2->setVisible(particles);
         if (this->m_particleLayerT3) this->m_particleLayerT3->setVisible(particles);

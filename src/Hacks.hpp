@@ -20,8 +20,10 @@ enum class Hack {
     HideObjects,
     HideUI,
     NoParticles,
+    LayoutMode,
     // page 2 - level / misc
     AutoRetry,
+    FreezeTime,
     ShowInfo,
     ShowPerms,
     SafeMode,
