@@ -24,6 +24,12 @@ class $modify(MHPlayLayer, PlayLayer) {
         bool editorRun = level && level->m_levelType == GJLevelType::Editor;
         mh::setSandbox(editorRun);
 
+        // In practice a run is stitched from every attempt, so recording
+        // starts on its own as soon as the run begins.
+        if (this->m_isPracticeMode && Mod::get()->getSettingValue<bool>("auto-record")) {
+            mhr::beginRecording();
+        }
+
         bool wantsCheats = mh::enabled(mh::Hack::Noclip) || mh::enabled(mh::Hack::Bot);
 
         if (wantsCheats && !editorRun && !mh::cheatsAnywhere()) {

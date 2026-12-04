@@ -5,7 +5,7 @@
            },
     "id":  "hypermegahack.megahack",
     "name":  "MegaHack",
-    "version":  "v1.3.0",
+    "version":  "v1.4.0",
     "developer":  "hypermegahack",
     "description":  "In-game hack menu: noclip, bot, speedhack, hitboxes and input recording/replay.",
     "links":  {
@@ -100,6 +100,12 @@
                                              "description":  "Allow noclip, bot and speed outside the level editor.",
                                              "default":  true
                                          },
+                     "auto-record":  {
+                                        "type":  "bool",
+                                        "name":  "Auto-record practice runs",
+                                        "description":  "Start stitching a replay automatically when a practice run begins.",
+                                        "default":  true
+                                    },
                      "record-key":  {
                                         "type":  "keybind",
                                         "name":  "Start/stop recording",
