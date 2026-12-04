@@ -93,14 +93,14 @@ class $modify(MHPlayLayer, PlayLayer) {
 
 class $modify(MHPlayer, PlayerObject) {
     struct Fields {
-        CCDrawNode* box = nullptr;
+        CCLayerColor* box = nullptr;
     };
 
     bool init(int player, int ship, GJBaseGameLayer* gameLayer, cocos2d::CCLayer* layer, bool playLayer) {
         if (!PlayerObject::init(player, ship, gameLayer, layer, playLayer)) return false;
 
-        auto box = CCDrawNode::create();
-        box->drawRect({-15.f, -15.f}, {15.f, 15.f}, ccColor4F{1.f, 0.2f, 0.6f, 0.35f});
+        auto box = CCLayerColor::create({255, 51, 153, 90}, 30.f, 30.f);
+        box->setPosition({-15.f, -15.f});
         box->setID("mh-player-box"_spr);
         this->addChild(box, 60);
         m_fields->box = box;
