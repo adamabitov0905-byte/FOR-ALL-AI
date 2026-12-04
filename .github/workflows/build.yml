@@ -1,16 +1,24 @@
 name: Build Geode Mod
-on: [push, workflow_dispatch]
+
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: geode-sdk/build-geode-mod@main
+
+      - name: Build the mod
+        uses: geode-sdk/build-geode-mod@main
         id: build
         with:
           combine: true
-          target: Windows
-      - uses: actions/upload-artifact@v4
+          target: Win64
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
           name: build-output
           path: ${{ steps.build.outputs.build-output }}

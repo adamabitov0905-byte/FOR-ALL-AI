@@ -5,7 +5,7 @@
 
 using namespace geode::prelude;
 
-// ------------------------------------------------------------------ pause
+// -------------------------------------------------------------------- pause
 
 class $modify(MHPauseLayer, PauseLayer) {
     void customSetup() {
@@ -33,7 +33,7 @@ class $modify(MHPauseLayer, PauseLayer) {
     }
 };
 
-// ------------------------------------------------------------------- menu
+// --------------------------------------------------------------------- menu
 
 class $modify(MHMenuLayer, MenuLayer) {
     bool init() {
@@ -42,11 +42,9 @@ class $modify(MHMenuLayer, MenuLayer) {
         auto menu = this->getChildByID("bottom-menu");
         if (!menu) return true;
 
-        auto spr = CircleButtonSprite::createWithSpriteFrameName(
-            "GJ_starsIcon_001.png", 1.f, CircleBaseColor::Orange, CircleBaseSize::Medium
-        );
+        auto icon = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
         auto btn = CCMenuItemSpriteExtra::create(
-            spr, this, menu_selector(MHMenuLayer::onHackMenu)
+            icon, this, menu_selector(MHMenuLayer::onHackMenu)
         );
         btn->setID("mh-menu-button"_spr);
         menu->addChild(btn);
@@ -59,7 +57,7 @@ class $modify(MHMenuLayer, MenuLayer) {
     }
 };
 
-// ------------------------------------------------------------------ entry
+// -------------------------------------------------------------------- entry
 
 $on_mod(Loaded) {
     mh::initSettings();

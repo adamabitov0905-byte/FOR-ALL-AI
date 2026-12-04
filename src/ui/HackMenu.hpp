@@ -7,7 +7,7 @@ using namespace geode::prelude;
 namespace mh {
 
 // Floating cheat menu: a scrollable list of toggles, opened from the
-// pause menu button or the configured keybind.
+// pause menu button, the main menu button or a keybind.
 class HackMenu : public CCLayer {
 public:
     static HackMenu* create();
@@ -21,7 +21,6 @@ protected:
     void onClose(CCObject* sender);
 
     CCLayerColor* m_panel = nullptr;
-    CCScrollLayerExt* m_scroll = nullptr;
 };
 
 } // namespace mh
