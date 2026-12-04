@@ -5,7 +5,7 @@
            },
     "id":  "hypermegahack.megahack",
     "name":  "MegaHack",
-    "version":  "v1.0.0",
+    "version":  "v1.1.0",
     "developer":  "hypermegahack",
     "description":  "In-game hack menu: noclip, bot, speedhack and hitboxes for editor sandbox runs.",
     "links":  {
@@ -92,7 +92,29 @@
                                        "type":  "bool",
                                        "name":  "Safe Mode",
                                        "description":  "Cheats apply only in an editor playtest and never record progress.",
-                                       "default":  true
-                                   }
+                                       "default":  false
+                                   },
+                     "cheats-anywhere":  {
+                                             "type":  "bool",
+                                             "name":  "Cheats anywhere",
+                                             "description":  "Allow noclip, bot and speed outside the level editor.",
+                                             "default":  true
+                                         },
+                     "replay-title":  {
+                                          "type":  "title",
+                                          "name":  "Replay bot"
+                                      },
+                     "record-key":  {
+                                        "type":  "keybind",
+                                        "name":  "Start/stop recording",
+                                        "default":  "F1",
+                                        "category":  "gameplay"
+                                    },
+                     "replay-key":  {
+                                        "type":  "keybind",
+                                        "name":  "Play last replay",
+                                        "default":  "F2",
+                                        "category":  "gameplay"
+                                    }
                  }
 }

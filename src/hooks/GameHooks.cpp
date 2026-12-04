@@ -1,4 +1,5 @@
 #include "../Hacks.hpp"
+#include "../Replay.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 
@@ -24,16 +25,16 @@ class $modify(MHPlayLayer, PlayLayer) {
 
         bool wantsCheats = mh::enabled(mh::Hack::Noclip) || mh::enabled(mh::Hack::Bot);
 
-        if (wantsCheats && !editorRun) {
+        if (wantsCheats && !editorRun && !mh::cheatsAnywhere()) {
             FLAlertLayer::create(
                 "MegaHack",
                 "Cheats are <cr>disabled</c> outside the level editor.\n"
-                "Open a level in the editor and press play to use them.",
+                "Enable <cy>Cheats anywhere</c> in the mod settings to change that.",
                 "OK"
             )->show();
         }
 
-        if (editorRun && mh::enabled(mh::Hack::Speedhack)) {
+        if (mh::enabled(mh::Hack::Speedhack)) {
             mh::applySpeed();
         }
 
@@ -56,12 +57,26 @@ class $modify(MHPlayLayer, PlayLayer) {
         std::string text;
         if (mh::enabled(mh::Hack::Noclip) && mh::sandboxActive()) text += "NC ";
         if (mh::enabled(mh::Hack::Bot) && mh::sandboxActive()) text += "BOT ";
-        if (mh::enabled(mh::Hack::Speedhack) && mh::sandboxActive()) text += "SPD ";
+        if (mh::enabled(mh::Hack::Speedhack)) text += "SPD ";
         if (mh::safeModeOn() && !text.empty()) text += "| SAFE";
+
+        if (mhr::recording()) text += "| " + mhr::statusText();
+        if (mhr::playing()) text += "| " + mhr::statusText();
 
         m_fields->badge->setString(text.c_str());
         m_fields->badge->setOpacity(text.empty() ? 0 : 210);
         m_fields->badge->setColor({255, 140, 90});
+    }
+
+    void update(float dt) {
+        mhr::tick();
+        PlayLayer::update(dt);
+    }
+
+    void resetLevel() {
+        PlayLayer::resetLevel();
+        mhr::onAttemptReset();
+        this->updateBadge();
     }
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
@@ -77,15 +92,24 @@ class $modify(MHPlayLayer, PlayLayer) {
     }
 
     void levelComplete() {
-        if (mh::safeModeOn() && (mh::sandboxActive() || mh::cheatUsed())) {
+        if (mhr::recording()) {
+            mhr::endRecording(true);
+            this->updateBadge();
+        }
+
+        if (mh::safeModeOn() && mh::cheatUsed()) {
             mh::markBlocked();
             Notification::create("Safe Mode: progress was not recorded", NotificationIcon::Warning)->show();
             return;
         }
+
         PlayLayer::levelComplete();
     }
 
     void onQuit() {
+        if (mhr::recording()) mhr::endRecording(true);
+        mhr::stopPlayback();
+
         if (auto dir = CCDirector::sharedDirector()) {
             dir->getScheduler()->setTimeScale(1.f);
         }
@@ -94,7 +118,7 @@ class $modify(MHPlayLayer, PlayLayer) {
     }
 };
 
-// ---------------------------------------------------- bot + player hitbox
+// ---------------------------------------------------- bot + hitbox + recording
 
 class $modify(MHPlayer, PlayerObject) {
     struct Fields {
@@ -110,6 +134,18 @@ class $modify(MHPlayer, PlayerObject) {
         this->addChild(box, 60);
         m_fields->box = box;
         return true;
+    }
+
+    bool pushButton(PlayerButton button) {
+        bool result = PlayerObject::pushButton(button);
+        if (result) mhr::capture(button, true);
+        return result;
+    }
+
+    bool releaseButton(PlayerButton button) {
+        bool result = PlayerObject::releaseButton(button);
+        if (result) mhr::capture(button, false);
+        return result;
     }
 
     void update(float dt) {

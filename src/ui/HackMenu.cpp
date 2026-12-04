@@ -1,5 +1,6 @@
-﻿#include "HackMenu.hpp"
+#include "HackMenu.hpp"
 #include "../Hacks.hpp"
+#include "../Replay.hpp"
 
 using namespace geode::prelude;
 
@@ -41,7 +42,7 @@ bool HackMenu::init() {
     this->addChild(dim);
 
     constexpr float panelW = 340.f;
-    constexpr float panelH = 340.f;
+    constexpr float panelH = 430.f;
     constexpr float rowH = 38.f;
 
     m_panel = CCLayerColor::create({20, 22, 30, 235});
@@ -115,7 +116,50 @@ bool HackMenu::init() {
         rowMenu->addChild(toggle);
     }
 
+    auto btnMenu = CCMenu::create();
+    btnMenu->setPosition({0.f, 0.f});
+    btnMenu->setID("mh-replay-menu"_spr);
+    m_panel->addChild(btnMenu);
+
+    auto makeBtn = [&](char const* caption, float x, SEL_MenuHandler sel, char const* id) {
+        auto spr = ButtonSprite::create(caption, "bigFont.fnt", "GJ_button_04.png", 0.45f);
+        auto btn = CCMenuItemSpriteExtra::create(spr, this, sel);
+        btn->setPosition({x, 34.f});
+        btn->setID(id);
+        btnMenu->addChild(btn);
+    };
+
+    makeBtn("REC", 62.f, menu_selector(HackMenu::onRecord), "mh-rec-btn"_spr);
+    makeBtn("PLAY", 170.f, menu_selector(HackMenu::onPlay), "mh-play-btn"_spr);
+    makeBtn("SAVE", 278.f, menu_selector(HackMenu::onSave), "mh-save-btn"_spr);
+
+    auto status = CCLabelBMFont::create(mhr::statusText().c_str(), "chatFont.fnt");
+    status->setScale(0.55f);
+    status->setOpacity(160);
+    status->setPosition({panelW / 2, 12.f});
+    status->setID("mh-replay-status"_spr);
+    m_panel->addChild(status);
+
     return true;
+}
+
+void HackMenu::onRecord(CCObject*) {
+    if (mhr::recording()) {
+        mhr::endRecording(true);
+    } else {
+        mhr::beginRecording();
+    }
+    this->removeFromParent();
+}
+
+void HackMenu::onPlay(CCObject*) {
+    mhr::beginPlayback();
+    this->removeFromParent();
+}
+
+void HackMenu::onSave(CCObject*) {
+    if (mhr::recording()) mhr::endRecording(true);
+    Notification::create("Replay saved", NotificationIcon::Success)->show();
 }
 
 void HackMenu::onToggle(CCObject* sender) {

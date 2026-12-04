@@ -1,4 +1,4 @@
-﻿#include "Hacks.hpp"
+#include "Hacks.hpp"
 
 using namespace geode::prelude;
 
@@ -63,8 +63,12 @@ void setSandbox(bool active) {
     state().blocked = false;
 }
 
+bool cheatsAnywhere() {
+    return settingBool("cheats-anywhere");
+}
+
 bool sandboxActive() {
-    return state().sandbox;
+    return cheatsAnywhere() || state().sandbox;
 }
 
 void applySpeed() {

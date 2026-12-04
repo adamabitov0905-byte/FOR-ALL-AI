@@ -1,5 +1,6 @@
 #include "Hacks.hpp"
 #include "ui/HackMenu.hpp"
+#include "Replay.hpp"
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 
@@ -65,6 +66,25 @@ $on_mod(Loaded) {
     listenForKeybindSettingPresses("open-menu", [](Keybind const&, bool down, bool repeat, double) {
         if (!down || repeat) return;
         mh::HackMenu::open();
+    });
+
+    listenForKeybindSettingPresses("record-key", [](Keybind const&, bool down, bool repeat, double) {
+        if (!down || repeat) return;
+        if (!PlayLayer::get()) {
+            Notification::create("Start a level first", NotificationIcon::Warning)->show();
+            return;
+        }
+        if (mhr::recording()) mhr::endRecording(true);
+        else mhr::beginRecording();
+    });
+
+    listenForKeybindSettingPresses("replay-key", [](Keybind const&, bool down, bool repeat, double) {
+        if (!down || repeat) return;
+        if (!PlayLayer::get()) {
+            Notification::create("Start a level first", NotificationIcon::Warning)->show();
+            return;
+        }
+        mhr::beginPlayback();
     });
 
     log::info("MegaHack (Geode) loaded");

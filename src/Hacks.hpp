@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <Geode/Geode.hpp>
 
@@ -38,6 +38,7 @@ void markBlocked();
 void applySpeed();
 
 void setSandbox(bool active);
+bool cheatsAnywhere();
 bool sandboxActive();
 
 } // namespace mh
