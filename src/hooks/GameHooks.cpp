@@ -1,9 +1,21 @@
 #include "../Hacks.hpp"
 #include "../Replay.hpp"
+#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 
 using namespace geode::prelude;
+
+// -------------------------------------------------------- frame driver (macro)
+
+// PlayLayer has no update(float) in 2.2 - the frame loop lives on GJBaseGameLayer,
+// so the replay tick has to be driven from there.
+class $modify(MHBaseGameLayer, GJBaseGameLayer) {
+    void update(float dt) {
+        if (PlayLayer::get()) mhr::tick();
+        GJBaseGameLayer::update(dt);
+    }
+};
 
 // ------------------------------------------------------------------ PlayLayer
 
@@ -66,11 +78,6 @@ class $modify(MHPlayLayer, PlayLayer) {
         m_fields->badge->setString(text.c_str());
         m_fields->badge->setOpacity(text.empty() ? 0 : 210);
         m_fields->badge->setColor({255, 140, 90});
-    }
-
-    void update(float dt) {
-        mhr::tick();
-        PlayLayer::update(dt);
     }
 
     void resetLevel() {

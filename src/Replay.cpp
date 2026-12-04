@@ -22,6 +22,14 @@ namespace {
         return replayDir() / "last.mhr";
     }
 
+    // A macro always starts from the beginning of an attempt, so every
+    // recording/playback restarts the level first.
+    void restartAttempt() {
+        if (auto pl = PlayLayer::get()) {
+            pl->resetLevel();
+        }
+    }
+
     std::string serialize(std::vector<Frame> const& frames) {
         std::string out = "mhr1\n";
         for (auto const& f : frames) {
@@ -88,12 +96,17 @@ void beginRecording() {
     g_cursor = 0;
     g_playing = false;
     g_recording = true;
+
+    log::info("[replay] recording started");
     Notification::create("Recording inputs", NotificationIcon::Info)->show();
+    restartAttempt();
 }
 
 void endRecording(bool save) {
     if (!g_recording) return;
     g_recording = false;
+
+    log::info("[replay] recording stopped: {} inputs", g_frames.size());
 
     if (!save || g_frames.empty()) return;
 
@@ -109,12 +122,14 @@ void endRecording(bool save) {
 bool beginPlayback() {
     auto txt = utils::file::readString(lastReplayPath());
     if (!txt.isOk()) {
+        log::warn("[replay] no replay file");
         Notification::create("No replay found", NotificationIcon::Warning)->show();
         return false;
     }
 
     g_playback = parse(txt.unwrap());
     if (g_playback.empty()) {
+        log::warn("[replay] replay file is empty");
         Notification::create("Replay is empty", NotificationIcon::Warning)->show();
         return false;
     }
@@ -124,10 +139,13 @@ bool beginPlayback() {
     g_cursor = 0;
     g_frame = 0;
 
+    log::info("[replay] playback started: {} inputs", g_playback.size());
     Notification::create(
         fmt::format("Replaying {} inputs", g_playback.size()),
         NotificationIcon::Info
     )->show();
+
+    restartAttempt();
     return true;
 }
 
@@ -145,24 +163,35 @@ void onAttemptReset() {
 void capture(PlayerButton button, bool down) {
     if (!g_recording || g_playing) return;
     g_frames.push_back({ g_frame, static_cast<int>(button), down });
+    if (g_frames.size() % 200 == 0) {
+        log::info("[replay] captured {} inputs (frame {})", g_frames.size(), g_frame);
+    }
 }
 
 void tick() {
     auto playLayer = PlayLayer::get();
 
-    if (g_playing && playLayer && playLayer->m_player1) {
-        while (g_cursor < g_playback.size() && g_playback[g_cursor].frame <= g_frame) {
-            auto const& f = g_playback[g_cursor];
-            auto button = static_cast<PlayerButton>(f.button);
-            if (f.down) {
-                playLayer->m_player1->pushButton(button);
-            } else {
-                playLayer->m_player1->releaseButton(button);
+    if (g_playing) {
+        if (playLayer && playLayer->m_player1) {
+            while (g_cursor < g_playback.size() && g_playback[g_cursor].frame <= g_frame) {
+                auto const& f = g_playback[g_cursor];
+                auto button = static_cast<PlayerButton>(f.button);
+                if (f.down) {
+                    playLayer->m_player1->pushButton(button);
+                } else {
+                    playLayer->m_player1->releaseButton(button);
+                }
+                ++g_cursor;
             }
-            ++g_cursor;
         }
+
+        if (g_frame % 300 == 0) {
+            log::info("[replay] frame {} cursor {}/{}", g_frame, g_cursor, g_playback.size());
+        }
+
         if (g_cursor >= g_playback.size()) {
             g_playing = false;
+            log::info("[replay] playback finished at frame {}", g_frame);
         }
     }
 

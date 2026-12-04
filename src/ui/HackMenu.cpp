@@ -2,6 +2,8 @@
 #include "../Hacks.hpp"
 #include "../Replay.hpp"
 
+#include <algorithm>
+
 using namespace geode::prelude;
 
 namespace mh {
@@ -11,6 +13,17 @@ namespace {
 
     float clampf(float v, float lo, float hi) {
         return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    // Keeps a label inside the panel: shrinks the scale until it fits.
+    void fitLabel(CCLabelBMFont* label, float baseScale, float maxWidth) {
+        if (!label) return;
+        float width = label->getContentSize().width * baseScale;
+        float scale = baseScale;
+        if (width > maxWidth && width > 0.f) {
+            scale = baseScale * (maxWidth / width);
+        }
+        label->setScale(scale);
     }
 }
 
@@ -50,13 +63,15 @@ bool HackMenu::init() {
     this->addChild(dim);
 
     const float margin = 8.f;
-    const float panelW = clampf(winSize.width * 0.55f, 220.f, 270.f);
+    const float maxPanelW = winSize.width - margin * 2.f;
+    const float maxPanelH = winSize.height - margin * 2.f;
+    const float panelW = std::min(maxPanelW, clampf(winSize.width * 0.42f, 190.f, 240.f));
 
     const float headerH = 34.f;
     const float footerH = 44.f;
     const int rows = static_cast<int>(Hack::_Count);
 
-    float available = winSize.height - margin * 2.f;
+    float available = maxPanelH;
     float rowH = (available - headerH - footerH) / static_cast<float>(rows);
     rowH = clampf(rowH, kMinRowHeight, 30.f);
 
@@ -65,8 +80,10 @@ bool HackMenu::init() {
 
     float px = (winSize.width - panelW) / 2.f;
     float py = (winSize.height - panelH) / 2.f;
-    px = clampf(px, margin, winSize.width - panelW - margin);
-    py = clampf(py, margin, winSize.height - panelH - margin);
+    px = clampf(px, margin, std::max(margin, winSize.width - panelW - margin));
+    py = clampf(py, margin, std::max(margin, winSize.height - panelH - margin));
+
+    log::info("[menu] win {}x{} panel {}x{} at {},{}", winSize.width, winSize.height, panelW, panelH, px, py);
 
     m_panel = CCLayerColor::create({18, 20, 28, 240});
     m_panel->setContentSize({panelW, panelH});
@@ -120,6 +137,7 @@ bool HackMenu::init() {
         label->setAnchorPoint({0.f, 0.5f});
         label->setPosition({8.f, y + (step > 23.f ? 4.f : 0.f)});
         label->setID(fmt::format("mh-label-{}", meta->id));
+        fitLabel(label, 0.36f, panelW - 34.f);
         m_panel->addChild(label);
 
         if (step > 23.f) {
@@ -128,6 +146,7 @@ bool HackMenu::init() {
             note->setAnchorPoint({0.f, 0.5f});
             note->setOpacity(115);
             note->setPosition({8.f, y - 7.f});
+            fitLabel(note, 0.38f, panelW - 16.f);
             m_panel->addChild(note);
         }
 
