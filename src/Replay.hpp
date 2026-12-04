@@ -6,8 +6,10 @@ using namespace geode::prelude;
 
 namespace mhr {
 
-struct Frame {
-    int frame;
+// One input event, positioned by level time (seconds) so that attempts
+// started from a practice checkpoint can be stitched into a single run.
+struct Input {
+    double t;
     int button;
     bool down;
 };
@@ -22,9 +24,9 @@ void endRecording(bool save);
 bool beginPlayback();
 void stopPlayback();
 
-// Dispatches recorded inputs for the current frame and advances the counter.
+// Dispatches the recorded inputs that are due at the current level time.
 void tick();
-// Called whenever a new attempt starts.
+// Called whenever a new attempt starts (retry, checkpoint respawn).
 void onAttemptReset();
 // Called from the input hooks.
 void capture(PlayerButton button, bool down);

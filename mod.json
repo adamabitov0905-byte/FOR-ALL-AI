@@ -5,7 +5,7 @@
            },
     "id":  "hypermegahack.megahack",
     "name":  "MegaHack",
-    "version":  "v1.2.0",
+    "version":  "v1.3.0",
     "developer":  "hypermegahack",
     "description":  "In-game hack menu: noclip, bot, speedhack, hitboxes and input recording/replay.",
     "links":  {
