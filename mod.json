@@ -100,10 +100,6 @@
                                              "description":  "Allow noclip, bot and speed outside the level editor.",
                                              "default":  true
                                          },
-                     "replay-title":  {
-                                          "type":  "title",
-                                          "name":  "Replay bot"
-                                      },
                      "record-key":  {
                                         "type":  "keybind",
                                         "name":  "Start/stop recording",

@@ -1,22 +1,23 @@
 # MegaHack
 
-An in-game panel with the classic hack set: noclip, auto-jump bot, speed control and a
-player hitbox overlay.
+Cheat panel for Geometry Dash: noclip, auto-jump bot, speed control, player hitbox and a
+record/replay bot.
 
-## Sandbox rules
+## Cheats
 
-- Cheats only apply inside an **editor playtest**. On any other level they are inert and the
-  mod tells you so.
-- **Safe Mode** is on by default: finishing a level with a cheat active does not record the
-  completion — no stars, no percentage, no end screen.
-- The status badge in the corner shows which cheats are live and whether Safe Mode is holding
-  back progress.
+- Work on any level, including online ones (`Cheats anywhere`, on by default).
+- `Safe Mode` is off by default; turn it on to keep cheat runs from being recorded.
+- The badge in the corner shows which cheats are live.
+
+## Replay bot
+
+- `F1` — start/stop recording your inputs. A replay is written to
+  `geode/saves/hypermegahack.megahack/replays/` when you finish or stop.
+- `F2` — play the last replay back from the start of the attempt.
+- The same actions are on the panel buttons `REC`, `PLAY`, `SAVE`.
+
+Replays store raw press timings per frame, so playback reproduces the same run.
 
 ## Controls
 
-- `Tab` — open the panel (rebindable in settings).
-- Pause menu → **HACKS**, or the star button in the main menu.
-
-## Notes
-
-Object hitboxes are not implemented; only the player box is drawn.
+`Tab` opens the panel; it is also on the pause menu (`HACKS`) and in the main menu.
