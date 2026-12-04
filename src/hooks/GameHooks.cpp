@@ -11,6 +11,9 @@ using namespace geode::prelude;
 class $modify(MHPlayLayer, PlayLayer) {
     struct Fields {
         CCLabelBMFont* badge = nullptr;
+        float fps = 0.f;
+        int frameCount = 0;
+        float frameTime = 0.f;
     };
 
 #if GEODE_COMP_GD_VERSION >= 22091
@@ -54,6 +57,7 @@ class $modify(MHPlayLayer, PlayLayer) {
         this->addChild(badge, 100);
         m_fields->badge = badge;
 
+        this->applyVisuals();
         this->updateBadge();
         return true;
     }
@@ -67,12 +71,56 @@ class $modify(MHPlayLayer, PlayLayer) {
         if (mh::enabled(mh::Hack::Speedhack)) text += "SPD ";
         if (mh::safeModeOn() && !text.empty()) text += "| SAFE";
 
+        if (mh::enabled(mh::Hack::ShowInfo)) {
+            text += fmt::format("| {:.0f}fps {:.1f}s A{} ", m_fields->fps, this->m_gameState.m_levelTime, this->m_attempts);
+        }
+
         if (mhr::recording()) text += "| " + mhr::statusText();
         if (mhr::playing()) text += "| " + mhr::statusText();
 
         m_fields->badge->setString(text.c_str());
         m_fields->badge->setOpacity(text.empty() ? 0 : 210);
         m_fields->badge->setColor({255, 140, 90});
+    }
+
+    // Visual toggles: every option simply flips visibility of a game layer.
+    void applyVisuals() {
+        if (this->m_background) {
+            this->m_background->setVisible(!mh::enabled(mh::Hack::HideBackground));
+        }
+        if (this->m_groundLayer) {
+            this->m_groundLayer->setVisible(!mh::enabled(mh::Hack::HideGround));
+        }
+        if (this->m_groundLayer2) {
+            this->m_groundLayer2->setVisible(!mh::enabled(mh::Hack::HideGround));
+        }
+        if (this->m_objectLayer) {
+            this->m_objectLayer->setVisible(!mh::enabled(mh::Hack::HideObjects));
+        }
+        if (this->m_uiLayer) {
+            this->m_uiLayer->setVisible(!mh::enabled(mh::Hack::HideUI));
+        }
+
+        bool particles = !mh::enabled(mh::Hack::NoParticles);
+        if (this->m_particleLayerT1) this->m_particleLayerT1->setVisible(particles);
+        if (this->m_particleLayerT2) this->m_particleLayerT2->setVisible(particles);
+        if (this->m_particleLayerT3) this->m_particleLayerT3->setVisible(particles);
+        if (this->m_particleLayerT4) this->m_particleLayerT4->setVisible(particles);
+        if (this->m_particleLayerB1) this->m_particleLayerB1->setVisible(particles);
+        if (this->m_particleLayerB2) this->m_particleLayerB2->setVisible(particles);
+        if (this->m_particleLayerB3) this->m_particleLayerB3->setVisible(particles);
+        if (this->m_particleLayerB4) this->m_particleLayerB4->setVisible(particles);
+        if (this->m_particleLayerB5) this->m_particleLayerB5->setVisible(particles);
+    }
+
+    void countFrame(float dt) {
+        m_fields->frameCount++;
+        m_fields->frameTime += dt;
+        if (m_fields->frameTime >= 0.5f) {
+            m_fields->fps = m_fields->frameCount / m_fields->frameTime;
+            m_fields->frameCount = 0;
+            m_fields->frameTime = 0.f;
+        }
     }
 
     void resetLevel() {
@@ -96,6 +144,16 @@ class $modify(MHPlayLayer, PlayLayer) {
         }
 
         PlayLayer::destroyPlayer(player, object);
+
+        if (isMain && mh::enabled(mh::Hack::AutoRetry)) {
+            this->scheduleOnce(schedule_selector(MHPlayLayer::restartAfterDeath), 0.35f);
+        }
+    }
+
+    void restartAfterDeath(float) {
+        if (mh::enabled(mh::Hack::AutoRetry)) {
+            this->resetLevel();
+        }
     }
 
     void levelComplete() {
@@ -156,6 +214,12 @@ class $modify(MHPlayer, PlayerObject) {
     void update(float dt) {
         PlayerObject::update(dt);
 
+        if (mh::enabled(mh::Hack::HidePlayer)) {
+            this->setVisible(false);
+        } else {
+            this->setVisible(true);
+        }
+
         if (m_fields->box) {
             m_fields->box->setVisible(
                 mh::enabled(mh::Hack::Hitbox) && mh::enabled(mh::Hack::HitboxPlayer)
@@ -183,9 +247,13 @@ class $modify(MHBaseGameLayer, GJBaseGameLayer) {
         if (auto playLayer = PlayLayer::get()) {
             mhr::tick();
 
+            auto layer = static_cast<MHPlayLayer*>(playLayer);
+            layer->countFrame(dt);
+            layer->applyVisuals();
+
             static int counter = 0;
             if ((++counter % 15) == 0) {
-                static_cast<MHPlayLayer*>(playLayer)->updateBadge();
+                layer->updateBadge();
             }
         }
         GJBaseGameLayer::update(dt);

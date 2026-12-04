@@ -11,6 +11,8 @@ namespace mh {
 namespace {
     constexpr float kMinRowHeight = 19.f;
 
+    int s_page = 0;
+
     float clampf(float v, float lo, float hi) {
         return v < lo ? lo : (v > hi ? hi : v);
     }
@@ -67,15 +69,25 @@ bool HackMenu::init() {
     const float maxPanelH = winSize.height - margin * 2.f;
     const float panelW = std::min(maxPanelW, clampf(winSize.width * 0.42f, 190.f, 240.f));
 
-    const float headerH = 34.f;
+    const float headerH = 42.f;
     const float footerH = 66.f;
-    const int rows = static_cast<int>(Hack::_Count);
+
+    // Collect the hacks that belong to the current page.
+    std::vector<int> rows;
+    int pages = mh::pageCount();
+    if (s_page < 0) s_page = 0;
+    if (s_page >= pages) s_page = pages - 1;
+
+    for (int i = 0; i < static_cast<int>(Hack::_Count); ++i) {
+        if (mh::info(static_cast<Hack>(i))->page == s_page) rows.push_back(i);
+    }
 
     float available = maxPanelH;
-    float rowH = (available - headerH - footerH) / static_cast<float>(rows);
+    int count = rows.empty() ? 1 : static_cast<int>(rows.size());
+    float rowH = (available - headerH - footerH) / static_cast<float>(count);
     rowH = clampf(rowH, kMinRowHeight, 30.f);
 
-    float contentH = headerH + footerH + rowH * static_cast<float>(rows);
+    float contentH = headerH + footerH + rowH * static_cast<float>(count);
     float panelH = clampf(contentH, 120.f, available);
 
     float px = (winSize.width - panelW) / 2.f;
@@ -83,7 +95,7 @@ bool HackMenu::init() {
     px = clampf(px, margin, std::max(margin, winSize.width - panelW - margin));
     py = clampf(py, margin, std::max(margin, winSize.height - panelH - margin));
 
-    log::info("[menu] win {}x{} panel {}x{} at {},{}", winSize.width, winSize.height, panelW, panelH, px, py);
+    log::info("[menu] win {}x{} panel {}x{} at {},{} page {}", winSize.width, winSize.height, panelW, panelH, px, py, s_page);
 
     m_panel = CCLayerColor::create({18, 20, 28, 240});
     m_panel->setContentSize({panelW, panelH});
@@ -93,29 +105,49 @@ bool HackMenu::init() {
 
     auto title = CCLabelBMFont::create("MegaHack", "bigFont.fnt");
     title->setScale(0.5f);
-    title->setPosition({panelW / 2.f, panelH - 14.f});
+    title->setPosition({panelW / 2.f, panelH - 13.f});
     title->setID("mh-title"_spr);
     m_panel->addChild(title);
 
-    auto hint = CCLabelBMFont::create("cheats: anywhere", "chatFont.fnt");
-    hint->setScale(0.45f);
-    hint->setOpacity(130);
-    hint->setPosition({panelW / 2.f, panelH - 27.f});
-    hint->setID("mh-hint"_spr);
-    m_panel->addChild(hint);
-
     auto closeSpr = CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png");
-    closeSpr->setScale(0.55f);
+    closeSpr->setScale(0.5f);
     auto closeBtn = CCMenuItemSpriteExtra::create(
         closeSpr, this, menu_selector(HackMenu::onClose)
     );
-    closeBtn->setPosition({panelW - 14.f, panelH - 14.f});
+    closeBtn->setPosition({panelW - 12.f, panelH - 12.f});
     closeBtn->setID("mh-close"_spr);
 
     auto closeMenu = CCMenu::create();
     closeMenu->addChild(closeBtn);
     closeMenu->setPosition({0.f, 0.f});
     m_panel->addChild(closeMenu);
+
+    // Page switcher
+    auto pageMenu = CCMenu::create();
+    pageMenu->setPosition({0.f, 0.f});
+    pageMenu->setID("mh-page-menu"_spr);
+    m_panel->addChild(pageMenu);
+
+    auto prevSpr = ButtonSprite::create("<", "bigFont.fnt", "GJ_button_04.png", 0.3f);
+    auto prevBtn = CCMenuItemSpriteExtra::create(prevSpr, this, menu_selector(HackMenu::onPrevPage));
+    prevBtn->setPosition({13.f, panelH - 30.f});
+    prevBtn->setID("mh-page-prev"_spr);
+    pageMenu->addChild(prevBtn);
+
+    auto nextSpr = ButtonSprite::create(">", "bigFont.fnt", "GJ_button_04.png", 0.3f);
+    auto nextBtn = CCMenuItemSpriteExtra::create(nextSpr, this, menu_selector(HackMenu::onNextPage));
+    nextBtn->setPosition({panelW - 13.f, panelH - 30.f});
+    nextBtn->setID("mh-page-next"_spr);
+    pageMenu->addChild(nextBtn);
+
+    auto pageLabel = CCLabelBMFont::create(
+        fmt::format("{} {}/{}", mh::pageName(s_page), s_page + 1, pages).c_str(),
+        "chatFont.fnt"
+    );
+    pageLabel->setScale(0.5f);
+    pageLabel->setPosition({panelW / 2.f, panelH - 30.f});
+    pageLabel->setID("mh-page-label"_spr);
+    m_panel->addChild(pageLabel);
 
     auto rowMenu = CCMenu::create();
     rowMenu->setPosition({0.f, 0.f});
@@ -125,12 +157,13 @@ bool HackMenu::init() {
     float listTop = panelH - headerH;
     float listBottom = footerH;
     float usable = listTop - listBottom;
-    float step = usable / static_cast<float>(rows);
+    float step = usable / static_cast<float>(count);
 
-    for (int i = 0; i < rows; ++i) {
-        auto hack = static_cast<Hack>(i);
+    for (size_t index = 0; index < rows.size(); ++index) {
+        int hackIndex = rows[index];
+        auto hack = static_cast<Hack>(hackIndex);
         auto meta = mh::info(hack);
-        float y = listTop - step * (static_cast<float>(i) + 0.5f);
+        float y = listTop - step * (static_cast<float>(index) + 0.5f);
 
         auto label = CCLabelBMFont::create(meta->name, "bigFont.fnt");
         label->setScale(0.36f);
@@ -157,7 +190,7 @@ bool HackMenu::init() {
         );
         toggle->toggle(mh::enabled(hack));
         toggle->setScale(0.7f);
-        toggle->setTag(i);
+        toggle->setTag(hackIndex);
         toggle->setPosition({panelW - 20.f, y});
         toggle->setID(fmt::format("mh-toggle-{}", meta->id));
         rowMenu->addChild(toggle);
@@ -224,6 +257,24 @@ void HackMenu::onOffset(CCObject* sender) {
 
     Mod::get()->setSettingValue<int>("replay-offset", value);
     this->refreshOffset();
+}
+
+void HackMenu::switchPage(int delta) {
+    int pages = mh::pageCount();
+    s_page += delta;
+    if (s_page < 0) s_page = pages - 1;
+    if (s_page >= pages) s_page = 0;
+
+    this->removeFromParent();
+    HackMenu::open();
+}
+
+void HackMenu::onPrevPage(CCObject*) {
+    this->switchPage(-1);
+}
+
+void HackMenu::onNextPage(CCObject*) {
+    this->switchPage(1);
 }
 
 void HackMenu::makeSmallButton(CCMenu* menu, char const* caption, float x, float y, SEL_MenuHandler sel, char const* id) {

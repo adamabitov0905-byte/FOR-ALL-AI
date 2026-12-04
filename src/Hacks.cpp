@@ -6,14 +6,29 @@ namespace mh {
 
 namespace {
     HackInfo const kInfo[] = {
-        { "noclip",        "Noclip",           "Ignore death. Sandbox only." },
-        { "bot",           "Bot (auto jump)",  "Jumps on ground contact. Sandbox only." },
-        { "speedhack",     "Speed",            "Game speed multiplier. Sandbox only." },
-        { "hitbox",        "Hitboxes",         "Draw collision boxes on the player." },
-        { "hitbox-player", "Player hitbox",    "Box around the player." },
-        { "show-perms",    "Show permissions", "Print the loaded mod list to the console." },
-        { "safe-mode",     "Safe Mode",        "Cheat runs are never recorded." },
+        // page 0 - player
+        { "noclip",         "Noclip",           "Ignore death completely.",            0 },
+        { "bot",            "Bot (auto jump)",  "Jumps whenever it touches ground.",   0 },
+        { "speedhack",      "Speed",            "Game speed multiplier.",              0 },
+        { "hide-player",    "Hide player",      "Player icon is invisible.",           0 },
+        // page 1 - visuals
+        { "hitbox",         "Hitboxes",         "Draw collision boxes.",               1 },
+        { "hitbox-player",  "Player hitbox",    "Box around the player.",              1 },
+        { "hide-background","Hide background",  "Removes the level background.",       1 },
+        { "hide-ground",    "Hide ground",      "Removes the ground layers.",          1 },
+        { "hide-objects",   "Hide objects",     "Hides level objects.",                1 },
+        { "hide-ui",        "Hide UI",          "Hides the in-game UI layer.",         1 },
+        { "no-particles",   "No particles",     "Disables particle layers.",           1 },
+        // page 2 - level / misc
+        { "auto-retry",     "Auto retry",       "Restarts instantly after death.",     2 },
+        { "show-info",      "Show stats",       "FPS and level time on screen.",       2 },
+        { "show-perms",     "Show mods",        "Print loaded mods to the log.",       2 },
+        { "safe-mode",      "Safe Mode",        "Cheat runs are never recorded.",      2 },
     };
+
+    char const* const kPageNames[] = { "PLAYER", "VISUALS", "LEVEL" };
+    constexpr int kPageCount = sizeof(kPageNames) / sizeof(kPageNames[0]);
+
     static_assert(sizeof(kInfo) / sizeof(kInfo[0]) == static_cast<size_t>(Hack::_Count));
 
     struct State {
@@ -34,6 +49,15 @@ namespace {
 
 HackInfo const* info(Hack hack) {
     return &kInfo[static_cast<size_t>(hack)];
+}
+
+int pageCount() {
+    return kPageCount;
+}
+
+char const* pageName(int page) {
+    if (page < 0 || page >= kPageCount) return kPageNames[0];
+    return kPageNames[page];
 }
 
 bool enabled(Hack hack) {

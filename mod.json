@@ -5,7 +5,7 @@
            },
     "id":  "hypermegahack.megahack",
     "name":  "MegaHack",
-    "version":  "v1.6.1",
+    "version":  "v1.7.0",
     "developer":  "hypermegahack",
     "description":  "In-game hack menu: noclip, bot, speedhack, hitboxes and input recording/replay.",
     "links":  {
@@ -101,19 +101,19 @@
                                              "default":  true
                                          },
                      "replay-offset":  {
-                                        "type":  "int",
-                                        "name":  "Replay offset (frames)",
-                                        "description":  "Shifts every replay input by this many frames. Positive = later, negative = earlier.",
-                                        "default":  0,
-                                        "min":  -10,
-                                        "max":  10
-                                    },
+                                           "type":  "int",
+                                           "name":  "Replay offset (frames)",
+                                           "description":  "Shifts every replay input by this many frames. Positive = later, negative = earlier.",
+                                           "default":  0,
+                                           "min":  -10,
+                                           "max":  10
+                                       },
                      "auto-record":  {
-                                        "type":  "bool",
-                                        "name":  "Auto-record practice runs",
-                                        "description":  "Start stitching a replay automatically when a practice run begins.",
-                                        "default":  true
-                                    },
+                                         "type":  "bool",
+                                         "name":  "Auto-record practice runs",
+                                         "description":  "Start stitching a replay automatically when a practice run begins.",
+                                         "default":  true
+                                     },
                      "record-key":  {
                                         "type":  "keybind",
                                         "name":  "Start/stop recording",
@@ -125,6 +125,54 @@
                                         "name":  "Play last replay",
                                         "default":  "F2",
                                         "category":  "gameplay"
+                                    },
+                     "hide-ground":  {
+                                         "default":  false,
+                                         "description":  "Removes the ground layers.",
+                                         "name":  "Hide ground",
+                                         "type":  "bool"
+                                     },
+                     "hide-background":  {
+                                             "default":  false,
+                                             "description":  "Removes the level background.",
+                                             "name":  "Hide background",
+                                             "type":  "bool"
+                                         },
+                     "hide-player":  {
+                                         "default":  false,
+                                         "description":  "Player icon is invisible.",
+                                         "name":  "Hide player",
+                                         "type":  "bool"
+                                     },
+                     "no-particles":  {
+                                          "default":  false,
+                                          "description":  "Disables particle layers.",
+                                          "name":  "No particles",
+                                          "type":  "bool"
+                                      },
+                     "show-info":  {
+                                       "default":  false,
+                                       "description":  "FPS and level time on screen.",
+                                       "name":  "Show stats",
+                                       "type":  "bool"
+                                   },
+                     "hide-objects":  {
+                                          "default":  false,
+                                          "description":  "Hides level objects.",
+                                          "name":  "Hide objects",
+                                          "type":  "bool"
+                                      },
+                     "hide-ui":  {
+                                     "default":  false,
+                                     "description":  "Hides the in-game UI layer.",
+                                     "name":  "Hide UI",
+                                     "type":  "bool"
+                                 },
+                     "auto-retry":  {
+                                        "default":  false,
+                                        "description":  "Restarts instantly after death.",
+                                        "name":  "Auto retry",
+                                        "type":  "bool"
                                     }
                  }
 }
