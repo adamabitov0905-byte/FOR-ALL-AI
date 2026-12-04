@@ -11,8 +11,13 @@ class $modify(MHPlayLayer, PlayLayer) {
         CCLabelBMFont* badge = nullptr;
     };
 
+#if GEODE_COMP_GD_VERSION >= 22091
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
+#else
     bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
         if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+#endif
 
         bool editorRun = level && level->m_levelType == GJLevelType::Editor;
         mh::setSandbox(editorRun);
