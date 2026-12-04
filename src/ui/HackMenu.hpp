@@ -21,8 +21,11 @@ protected:
     void onPlay(CCObject* sender);
     void onSave(CCObject* sender);
     void onClose(CCObject* sender);
+    void onOffset(CCObject* sender);
+    void refreshOffset();
 
     CCLayerColor* m_panel = nullptr;
+    CCLabelBMFont* m_offsetLabel = nullptr;
 };
 
 } // namespace mh

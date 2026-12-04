@@ -68,7 +68,7 @@ bool HackMenu::init() {
     const float panelW = std::min(maxPanelW, clampf(winSize.width * 0.42f, 190.f, 240.f));
 
     const float headerH = 34.f;
-    const float footerH = 44.f;
+    const float footerH = 66.f;
     const int rows = static_cast<int>(Hack::_Count);
 
     float available = maxPanelH;
@@ -168,19 +168,62 @@ bool HackMenu::init() {
     btnMenu->setID("mh-replay-menu"_spr);
     m_panel->addChild(btnMenu);
 
-    float btnY = footerH - 24.f;
+    float btnY = footerH - 22.f;
     makeSmallButton(btnMenu, "REC", panelW * 0.18f, btnY, menu_selector(HackMenu::onRecord), "mh-rec-btn"_spr);
     makeSmallButton(btnMenu, "PLAY", panelW * 0.5f, btnY, menu_selector(HackMenu::onPlay), "mh-play-btn"_spr);
     makeSmallButton(btnMenu, "SAVE", panelW * 0.82f, btnY, menu_selector(HackMenu::onSave), "mh-save-btn"_spr);
 
+    // Replay frame offset, adjustable right here.
+    auto offsetMenu = CCMenu::create();
+    offsetMenu->setPosition({0.f, 0.f});
+    offsetMenu->setID("mh-offset-menu"_spr);
+    m_panel->addChild(offsetMenu);
+
+    auto minusSpr = ButtonSprite::create("-", "bigFont.fnt", "GJ_button_04.png", 0.28f);
+    auto minusBtn = CCMenuItemSpriteExtra::create(minusSpr, this, menu_selector(HackMenu::onOffset));
+    minusBtn->setTag(-1);
+    minusBtn->setPosition({12.f, 20.f});
+    minusBtn->setID("mh-offset-minus"_spr);
+    offsetMenu->addChild(minusBtn);
+
+    auto plusSpr = ButtonSprite::create("+", "bigFont.fnt", "GJ_button_04.png", 0.28f);
+    auto plusBtn = CCMenuItemSpriteExtra::create(plusSpr, this, menu_selector(HackMenu::onOffset));
+    plusBtn->setTag(1);
+    plusBtn->setPosition({panelW - 12.f, 20.f});
+    plusBtn->setID("mh-offset-plus"_spr);
+    offsetMenu->addChild(plusBtn);
+
+    m_offsetLabel = CCLabelBMFont::create("OFFSET +0", "chatFont.fnt");
+    m_offsetLabel->setScale(0.45f);
+    m_offsetLabel->setPosition({panelW / 2.f, 20.f});
+    m_offsetLabel->setID("mh-offset-label"_spr);
+    m_panel->addChild(m_offsetLabel);
+    this->refreshOffset();
+
     auto status = CCLabelBMFont::create(mhr::statusText().c_str(), "chatFont.fnt");
     status->setScale(0.45f);
     status->setOpacity(150);
-    status->setPosition({panelW / 2.f, 10.f});
+    status->setPosition({panelW / 2.f, 7.f});
     status->setID("mh-replay-status"_spr);
     m_panel->addChild(status);
 
     return true;
+}
+
+void HackMenu::refreshOffset() {
+    if (!m_offsetLabel) return;
+    int value = Mod::get()->getSettingValue<int>("replay-offset");
+    m_offsetLabel->setString(fmt::format("OFFSET {:+d}", value).c_str());
+}
+
+void HackMenu::onOffset(CCObject* sender) {
+    int delta = static_cast<CCNode*>(sender)->getTag();
+    int value = Mod::get()->getSettingValue<int>("replay-offset") + delta;
+    if (value < -10) value = -10;
+    if (value > 10) value = 10;
+
+    Mod::get()->setSettingValue<int>("replay-offset", value);
+    this->refreshOffset();
 }
 
 void HackMenu::makeSmallButton(CCMenu* menu, char const* caption, float x, float y, SEL_MenuHandler sel, char const* id) {
