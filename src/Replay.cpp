@@ -1,21 +1,28 @@
 #include "Replay.hpp"
 
 #include <cmath>
+#include <ctime>
+#include <utility>
 
 using namespace geode::prelude;
 
 namespace mhr {
 
 namespace {
-    // Inputs of the current recording. In practice this buffer is stitched:
-    // every retry drops the failed part after the checkpoint and keeps the
-    // part that was already proven, so the result is one clean pass.
-    std::vector<Input> g_buf;
-    std::vector<Input> g_playback;
+    std::vector<Input> g_buf;       // stitched recording
+    std::vector<Input> g_playback;  // replay being played
 
+    // frame -> level time of the attempt being recorded, used to convert a
+    // checkpoint position back into the stitched frame timeline.
+    std::vector<std::pair<int, double>> g_hist;
+
+    int g_frame = 0;
     size_t g_cursor = 0;
     bool g_recording = false;
     bool g_playing = false;
+
+    // Last dispatched state per button, so a replay never repeats a press.
+    bool g_state[3] = { false, false, false };
 
     auto replayDir() {
         auto dir = Mod::get()->getSaveDir() / "replays";
@@ -34,10 +41,17 @@ namespace {
         return 0.0;
     }
 
+    bool playerDead() {
+        if (auto playLayer = PlayLayer::get()) {
+            return playLayer->m_player1 && playLayer->m_player1->m_isDead;
+        }
+        return false;
+    }
+
     std::string serialize(std::vector<Input> const& inputs) {
-        std::string out = "mhr2\n";
+        std::string out = "mhr3\n";
         for (auto const& in : inputs) {
-            out += fmt::format("{:.3f};{};{}\n", in.t, in.button, in.down ? 1 : 0);
+            out += fmt::format("{};{:.3f};{};{}\n", in.frame, in.t, in.button, in.down ? 1 : 0);
         }
         return out;
     }
@@ -46,43 +60,48 @@ namespace {
         std::vector<Input> inputs;
         std::stringstream ss(text);
         std::string line;
-        bool first = true;
-        bool legacy = false;
+        int header = 3;
 
         while (std::getline(ss, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
-
-            if (first) {
-                first = false;
-                if (line.rfind("mhr2", 0) == 0) continue;
-                if (line.rfind("mhr1", 0) == 0) {
-                    legacy = true;
-                    continue;
-                }
-            }
             if (line.empty()) continue;
 
+            if (line.rfind("mhr", 0) == 0) {
+                if (line.rfind("mhr1", 0) == 0) header = 1;
+                else if (line.rfind("mhr2", 0) == 0) header = 2;
+                else header = 3;
+                continue;
+            }
+
+            std::vector<std::string> parts;
             std::stringstream ls(line);
-            std::string a, b, c;
-            if (!std::getline(ls, a, ';')) continue;
-            if (!std::getline(ls, b, ';')) continue;
-            if (!std::getline(ls, c, ';')) continue;
+            std::string part;
+            while (std::getline(ls, part, ';')) parts.push_back(part);
 
-            Input in;
+            Input in{ 0, 0.0, 0, false };
             try {
-                in.t = std::stod(a);
+                if (header == 3) {
+                    if (parts.size() < 4) continue;
+                    in.frame = std::stoi(parts[0]);
+                    in.t = std::stod(parts[1]);
+                    in.button = std::stoi(parts[2]);
+                    in.down = parts[3] != "0";
+                } else if (header == 2) {
+                    if (parts.size() < 3) continue;
+                    in.t = std::stod(parts[0]);
+                    in.frame = static_cast<int>(std::lround(in.t * 60.0));
+                    in.button = std::stoi(parts[1]);
+                    in.down = parts[2] != "0";
+                } else {
+                    if (parts.size() < 3) continue;
+                    in.frame = std::stoi(parts[0]);
+                    in.t = in.frame / 60.0;
+                    in.button = std::stoi(parts[1]);
+                    in.down = parts[2] != "0";
+                }
             } catch (...) {
                 continue;
             }
-            // Old files counted frames; convert them to seconds.
-            if (legacy) in.t /= 60.0;
-
-            try {
-                in.button = std::stoi(b);
-            } catch (...) {
-                continue;
-            }
-            in.down = c != "0";
             inputs.push_back(in);
         }
         return inputs;
@@ -97,11 +116,35 @@ namespace {
         }
     }
 
-    // Keeps the buffer monotonic in time.
-    void trimTail(double from) {
-        while (!g_buf.empty() && g_buf.back().t >= from - 1e-6) {
+    // Frame of the stitched timeline that corresponds to level time `t`.
+    int frameAtTime(double t) {
+        int best = 0;
+        double bestDiff = 1e9;
+        for (auto const& entry : g_hist) {
+            double diff = std::abs(entry.second - t);
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                best = entry.first;
+            }
+            if (entry.second > t) break;
+        }
+        return best;
+    }
+
+    void cutAfter(double t) {
+        while (!g_buf.empty() && g_buf.back().t >= t - 1e-6) {
             g_buf.pop_back();
         }
+        int keep = frameAtTime(t);
+        while (!g_hist.empty() && g_hist.back().first > keep) {
+            g_hist.pop_back();
+        }
+        g_frame = keep + 1;
+    }
+
+    int buttonSlot(PlayerButton button) {
+        int slot = static_cast<int>(button);
+        return (slot >= 0 && slot < 3) ? slot : -1;
     }
 }
 
@@ -114,20 +157,15 @@ bool hasReplay() {
 
 void beginRecording() {
     g_buf.clear();
+    g_hist.clear();
     g_cursor = 0;
+    g_frame = 0;
     g_playing = false;
     g_recording = true;
+    g_hist.emplace_back(0, nowTime());
 
-    double start = nowTime();
-    log::info("[replay] recording started at {:.2f}s", start);
+    log::info("[replay] recording started at {:.2f}s", nowTime());
     Notification::create("Recording inputs", NotificationIcon::Info)->show();
-
-    if (start > 0.5) {
-        Notification::create(
-            fmt::format("Recording from {:.1f}s", start),
-            NotificationIcon::Warning
-        )->show();
-    }
 }
 
 void endRecording(bool save) {
@@ -171,18 +209,23 @@ bool beginPlayback() {
     g_recording = false;
     g_playing = true;
     g_cursor = 0;
+    g_frame = 0;
+    for (auto& state : g_state) state = false;
 
     if (auto playLayer = PlayLayer::get()) {
         playLayer->resetLevel();
     }
 
     double start = nowTime();
-    g_cursor = 0;
-    while (g_cursor < g_playback.size() && g_playback[g_cursor].t < start - 1e-6) {
-        ++g_cursor;
+    size_t cursor = 0;
+    while (cursor < g_playback.size() && g_playback[cursor].t < start - 1e-6) {
+        ++cursor;
     }
 
-    log::info("[replay] playback started: {} inputs from {:.2f}s", g_playback.size(), start);
+    g_cursor = cursor;
+    g_frame = cursor < g_playback.size() ? g_playback[cursor].frame : 0;
+
+    log::info("[replay] playback started: {} inputs, from frame {} ({:.2f}s)", g_playback.size(), g_frame, start);
     Notification::create(
         fmt::format("Replaying {} inputs", g_playback.size()),
         NotificationIcon::Info
@@ -199,36 +242,43 @@ void onAttemptReset() {
     double t = nowTime();
 
     if (g_recording) {
-        trimTail(t);
-        log::info("[replay] attempt reset at {:.2f}s, stitched inputs: {}", t, g_buf.size());
+        // Practice respawns at the checkpoint: everything recorded after it
+        // belongs to the failed attempt and must not reach the replay.
+        cutAfter(t);
+        log::info("[replay] attempt reset at {:.2f}s -> frame {}, stitched inputs: {}", t, g_frame, g_buf.size());
     }
 
     if (g_playing) {
-        g_cursor = 0;
-        while (g_cursor < g_playback.size() && g_playback[g_cursor].t < t - 1e-6) {
-            ++g_cursor;
+        size_t cursor = 0;
+        while (cursor < g_playback.size() && g_playback[cursor].t < t - 1e-6) {
+            ++cursor;
         }
-        log::info("[replay] playback rewound to {:.2f}s (cursor {}/{})", t, g_cursor, g_playback.size());
+        g_cursor = cursor;
+        g_frame = cursor < g_playback.size() ? g_playback[cursor].frame : g_frame;
+        for (auto& state : g_state) state = false;
+
+        log::info("[replay] playback rewound to {:.2f}s (frame {}, cursor {}/{})", t, g_frame, g_cursor, g_playback.size());
     }
 }
 
 void capture(PlayerButton button, bool down) {
     if (!g_recording || g_playing) return;
+    // Presses during the death animation are not part of a successful run.
+    if (playerDead()) return;
 
     double t = nowTime();
 
-    // GD can report the same key twice in one frame; keep only real changes.
     if (!g_buf.empty()) {
         auto const& last = g_buf.back();
-        if (last.button == static_cast<int>(button) && last.down == down && std::abs(last.t - t) < 1e-6) {
+        if (last.frame == g_frame && last.button == static_cast<int>(button) && last.down == down) {
             return;
         }
     }
 
-    g_buf.push_back({ t, static_cast<int>(button), down });
+    g_buf.push_back({ g_frame, t, static_cast<int>(button), down });
 
     if (g_buf.size() % 100 == 0) {
-        log::info("[replay] captured {} inputs (t={:.2f}s)", g_buf.size(), t);
+        log::info("[replay] captured {} inputs (frame {}, t={:.2f}s)", g_buf.size(), g_frame, t);
     }
 }
 
@@ -238,23 +288,37 @@ void tick() {
 
     double t = playLayer->m_gameState.m_levelTime;
 
+    if (g_recording) {
+        g_hist.emplace_back(g_frame, t);
+        if (g_hist.size() > 120000) {
+            g_hist.erase(g_hist.begin(), g_hist.begin() + 60000);
+        }
+    }
+
     if (g_playing && playLayer->m_player1) {
-        while (g_cursor < g_playback.size() && g_playback[g_cursor].t <= t) {
+        while (g_cursor < g_playback.size() && g_playback[g_cursor].frame <= g_frame) {
             auto const& in = g_playback[g_cursor];
             auto button = static_cast<PlayerButton>(in.button);
-            if (in.down) {
-                playLayer->m_player1->pushButton(button);
-            } else {
-                playLayer->m_player1->releaseButton(button);
+            int slot = buttonSlot(button);
+
+            if (slot < 0 || g_state[slot] != in.down) {
+                if (in.down) {
+                    playLayer->m_player1->pushButton(button);
+                } else {
+                    playLayer->m_player1->releaseButton(button);
+                }
+                if (slot >= 0) g_state[slot] = in.down;
             }
             ++g_cursor;
         }
 
         if (g_cursor >= g_playback.size()) {
             g_playing = false;
-            log::info("[replay] playback finished at {:.2f}s", t);
+            log::info("[replay] playback finished at frame {} ({:.2f}s)", g_frame, t);
         }
     }
+
+    ++g_frame;
 }
 
 std::string statusText() {

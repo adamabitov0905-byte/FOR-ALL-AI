@@ -6,9 +6,10 @@ using namespace geode::prelude;
 
 namespace mhr {
 
-// One input event, positioned by level time (seconds) so that attempts
-// started from a practice checkpoint can be stitched into a single run.
+// One input event. `frame` drives playback (GD physics is frame based, so this
+// never drifts), `t` is the level time used to cut failed practice attempts.
 struct Input {
+    int frame;
     double t;
     int button;
     bool down;
@@ -24,7 +25,7 @@ void endRecording(bool save);
 bool beginPlayback();
 void stopPlayback();
 
-// Dispatches the recorded inputs that are due at the current level time.
+// Dispatches the recorded inputs that are due on the current frame.
 void tick();
 // Called whenever a new attempt starts (retry, checkpoint respawn).
 void onAttemptReset();
