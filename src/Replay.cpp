@@ -296,10 +296,15 @@ void tick() {
     }
 
     if (g_playing && playLayer->m_player1) {
-        while (g_cursor < g_playback.size() && g_playback[g_cursor].frame <= g_frame) {
+        while (g_cursor < g_playback.size() && g_playback[g_cursor].t <= t + 1e-4) {
             auto const& in = g_playback[g_cursor];
             auto button = static_cast<PlayerButton>(in.button);
             int slot = buttonSlot(button);
+
+            if (g_cursor < 12) {
+                log::info("[replay] in #{} rec t={:.3f} now t={:.3f} d={:.3f}s frame {}",
+                    g_cursor, in.t, t, t - in.t, g_frame);
+            }
 
             if (slot < 0 || g_state[slot] != in.down) {
                 if (in.down) {
