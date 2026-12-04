@@ -84,6 +84,11 @@ class $modify(MHPlayLayer, PlayLayer) {
     void destroyPlayer(PlayerObject* player, GameObject* object) {
         bool isMain = player && this->m_player1 == player;
 
+        // While replaying, a death means the macro diverged: log where exactly.
+        if (isMain && mhr::playing()) {
+            mhr::logDeath();
+        }
+
         if (isMain && mh::enabled(mh::Hack::Noclip) && mh::sandboxActive()) {
             mh::markCheat();
             this->updateBadge();

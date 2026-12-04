@@ -32,6 +32,9 @@ void onAttemptReset();
 // Called from the input hooks.
 void capture(PlayerButton button, bool down);
 
+// Called when the player dies during a playback (desync diagnostics).
+void logDeath();
+
 std::string statusText();
 
 } // namespace mhr

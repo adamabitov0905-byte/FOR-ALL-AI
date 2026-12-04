@@ -146,6 +146,31 @@ namespace {
         int slot = static_cast<int>(button);
         return (slot >= 0 && slot < 3) ? slot : -1;
     }
+
+    // Frame of a timeline where a given level time happens (inputs carry both,
+    // so the mapping is exact between two neighbouring events).
+    int frameForTime(std::vector<Input> const& inputs, double t) {
+        if (inputs.empty()) return 0;
+        if (t <= inputs.front().t) return inputs.front().frame;
+
+        for (size_t i = 1; i < inputs.size(); ++i) {
+            if (inputs[i].t >= t) {
+                auto const& a = inputs[i - 1];
+                auto const& b = inputs[i];
+                double span = b.t - a.t;
+                if (span < 1e-9) return b.frame;
+                double k = (t - a.t) / span;
+                return static_cast<int>(std::lround(a.frame + k * (b.frame - a.frame)));
+            }
+        }
+        return inputs.back().frame;
+    }
+
+    int replayOffset() {
+        auto mod = Mod::get();
+        if (!mod->hasSetting("replay-offset")) return 0;
+        return mod->getSettingValue<int>("replay-offset");
+    }
 }
 
 bool recording() { return g_recording; }
@@ -223,9 +248,11 @@ bool beginPlayback() {
     }
 
     g_cursor = cursor;
-    g_frame = cursor < g_playback.size() ? g_playback[cursor].frame : 0;
+    // The first update after the reset is frame 0 of the level, exactly like
+    // it was on the recording side - do not jump ahead to the first input.
+    g_frame = start > 0.5 ? frameForTime(g_playback, start) : 0;
 
-    log::info("[replay] playback started: {} inputs, from frame {} ({:.2f}s)", g_playback.size(), g_frame, start);
+    log::info("[replay] playback started: {} inputs, from frame {} ({:.2f}s, offset {})", g_playback.size(), g_frame, start, replayOffset());
     Notification::create(
         fmt::format("Replaying {} inputs", g_playback.size()),
         NotificationIcon::Info
@@ -254,7 +281,7 @@ void onAttemptReset() {
             ++cursor;
         }
         g_cursor = cursor;
-        g_frame = cursor < g_playback.size() ? g_playback[cursor].frame : g_frame;
+        g_frame = frameForTime(g_playback, t);
         for (auto& state : g_state) state = false;
 
         log::info("[replay] playback rewound to {:.2f}s (frame {}, cursor {}/{})", t, g_frame, g_cursor, g_playback.size());
@@ -296,15 +323,11 @@ void tick() {
     }
 
     if (g_playing && playLayer->m_player1) {
-        while (g_cursor < g_playback.size() && g_playback[g_cursor].t <= t + 1e-4) {
+        int offset = replayOffset();
+        while (g_cursor < g_playback.size() && g_playback[g_cursor].frame <= g_frame + offset) {
             auto const& in = g_playback[g_cursor];
             auto button = static_cast<PlayerButton>(in.button);
             int slot = buttonSlot(button);
-
-            if (g_cursor < 12) {
-                log::info("[replay] in #{} rec t={:.3f} now t={:.3f} d={:.3f}s frame {}",
-                    g_cursor, in.t, t, t - in.t, g_frame);
-            }
 
             if (slot < 0 || g_state[slot] != in.down) {
                 if (in.down) {
@@ -313,6 +336,11 @@ void tick() {
                     playLayer->m_player1->releaseButton(button);
                 }
                 if (slot >= 0) g_state[slot] = in.down;
+            }
+
+            if (g_cursor < 8) {
+                log::info("[replay] in #{} rec t={:.3f} now t={:.3f} lag {} frames",
+                    g_cursor, in.t, t, g_frame - in.frame);
             }
             ++g_cursor;
         }
@@ -324,6 +352,22 @@ void tick() {
     }
 
     ++g_frame;
+}
+
+void logDeath() {
+    if (!g_playing) return;
+
+    double t = nowTime();
+    log::info("[replay] death during playback at frame {} ({:.2f}s), cursor {}/{}", g_frame, t, g_cursor, g_playback.size());
+
+    if (g_cursor > 0 && g_cursor <= g_playback.size()) {
+        auto const& in = g_playback[g_cursor - 1];
+        log::info("[replay] last dispatched #{} frame {} rec t={:.3f}", g_cursor - 1, in.frame, in.t);
+    }
+    if (g_cursor < g_playback.size()) {
+        auto const& in = g_playback[g_cursor];
+        log::info("[replay] next queued #{} frame {} rec t={:.3f}", g_cursor, in.frame, in.t);
+    }
 }
 
 std::string statusText() {
