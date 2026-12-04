@@ -7,7 +7,7 @@
     "name":  "MegaHack",
     "version":  "v1.0.0",
     "developer":  "hypermegahack",
-    "description":  "In-game hack menu: noclip, bot, speedhack, hitboxes and practice music.",
+    "description":  "In-game hack menu: noclip, bot, speedhack and hitboxes for editor sandbox runs.",
     "links":  {
                   "source":  "https://github.com/hypermegahack/megahack"
               },
