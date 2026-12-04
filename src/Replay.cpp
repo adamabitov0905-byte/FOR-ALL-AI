@@ -108,7 +108,13 @@ void endRecording(bool save) {
 
     log::info("[replay] recording stopped: {} inputs", g_frames.size());
 
-    if (!save || g_frames.empty()) return;
+    if (!save) return;
+
+    if (g_frames.size() < 2) {
+        log::warn("[replay] recording too short, keeping the previous replay");
+        Notification::create("Recording too short", NotificationIcon::Warning)->show();
+        return;
+    }
 
     saveTo("last.mhr");
     saveTo(fmt::format("replay-{}.mhr", static_cast<long long>(std::time(nullptr))));
@@ -162,6 +168,15 @@ void onAttemptReset() {
 
 void capture(PlayerButton button, bool down) {
     if (!g_recording || g_playing) return;
+
+    // GD can report the same key twice in one frame; keep only real changes.
+    if (!g_frames.empty()) {
+        auto const& last = g_frames.back();
+        if (last.frame == g_frame && last.button == static_cast<int>(button) && last.down == down) {
+            return;
+        }
+    }
+
     g_frames.push_back({ g_frame, static_cast<int>(button), down });
     if (g_frames.size() % 200 == 0) {
         log::info("[replay] captured {} inputs (frame {})", g_frames.size(), g_frame);

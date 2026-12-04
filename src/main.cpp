@@ -4,6 +4,10 @@
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 
+#include <chrono>
+#include <string>
+#include <unordered_map>
+
 using namespace geode::prelude;
 
 // -------------------------------------------------------------------- pause
@@ -63,13 +67,29 @@ class $modify(MHMenuLayer, MenuLayer) {
 $on_mod(Loaded) {
     mh::initSettings();
 
-    listenForKeybindSettingPresses("open-menu", [](Keybind const&, bool down, bool repeat, double) {
+    // GD can deliver the same physical key press more than once per frame
+    // (dispatcher + raw input), so toggles need a small debounce or a single
+    // F1 tap starts and immediately stops the recording.
+    auto debounced = [](char const* id) {
+        static std::unordered_map<std::string, std::chrono::steady_clock::time_point> last;
+        auto now = std::chrono::steady_clock::now();
+        auto it = last.find(id);
+        if (it != last.end() && now - it->second < std::chrono::milliseconds(300)) {
+            return false;
+        }
+        last[id] = now;
+        return true;
+    };
+
+    listenForKeybindSettingPresses("open-menu", [debounced](Keybind const&, bool down, bool repeat, double) {
         if (!down || repeat) return;
+        if (!debounced("open-menu")) return;
         mh::HackMenu::open();
     });
 
-    listenForKeybindSettingPresses("record-key", [](Keybind const&, bool down, bool repeat, double) {
+    listenForKeybindSettingPresses("record-key", [debounced](Keybind const&, bool down, bool repeat, double) {
         if (!down || repeat) return;
+        if (!debounced("record-key")) return;
         if (!PlayLayer::get()) {
             Notification::create("Start a level first", NotificationIcon::Warning)->show();
             return;
@@ -78,8 +98,9 @@ $on_mod(Loaded) {
         else mhr::beginRecording();
     });
 
-    listenForKeybindSettingPresses("replay-key", [](Keybind const&, bool down, bool repeat, double) {
+    listenForKeybindSettingPresses("replay-key", [debounced](Keybind const&, bool down, bool repeat, double) {
         if (!down || repeat) return;
+        if (!debounced("replay-key")) return;
         if (!PlayLayer::get()) {
             Notification::create("Start a level first", NotificationIcon::Warning)->show();
             return;

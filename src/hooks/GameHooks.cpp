@@ -6,17 +6,6 @@
 
 using namespace geode::prelude;
 
-// -------------------------------------------------------- frame driver (macro)
-
-// PlayLayer has no update(float) in 2.2 - the frame loop lives on GJBaseGameLayer,
-// so the replay tick has to be driven from there.
-class $modify(MHBaseGameLayer, GJBaseGameLayer) {
-    void update(float dt) {
-        if (PlayLayer::get()) mhr::tick();
-        GJBaseGameLayer::update(dt);
-    }
-};
-
 // ------------------------------------------------------------------ PlayLayer
 
 class $modify(MHPlayLayer, PlayLayer) {
@@ -144,15 +133,13 @@ class $modify(MHPlayer, PlayerObject) {
     }
 
     bool pushButton(PlayerButton button) {
-        bool result = PlayerObject::pushButton(button);
-        if (result) mhr::capture(button, true);
-        return result;
+        mhr::capture(button, true);
+        return PlayerObject::pushButton(button);
     }
 
     bool releaseButton(PlayerButton button) {
-        bool result = PlayerObject::releaseButton(button);
-        if (result) mhr::capture(button, false);
-        return result;
+        mhr::capture(button, false);
+        return PlayerObject::releaseButton(button);
     }
 
     void update(float dt) {
@@ -173,5 +160,23 @@ class $modify(MHPlayer, PlayerObject) {
             this->pushButton(PlayerButton::Jump);
             mh::markCheat();
         }
+    }
+};
+
+// -------------------------------------------------------- frame driver (macro)
+
+// PlayLayer has no update(float) in 2.2 - the frame loop lives on GJBaseGameLayer,
+// so the replay tick has to be driven from there.
+class $modify(MHBaseGameLayer, GJBaseGameLayer) {
+    void update(float dt) {
+        if (auto playLayer = PlayLayer::get()) {
+            mhr::tick();
+
+            static int counter = 0;
+            if ((++counter % 15) == 0) {
+                static_cast<MHPlayLayer*>(playLayer)->updateBadge();
+            }
+        }
+        GJBaseGameLayer::update(dt);
     }
 };
