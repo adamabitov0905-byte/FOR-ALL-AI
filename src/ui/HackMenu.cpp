@@ -6,6 +6,14 @@ using namespace geode::prelude;
 
 namespace mh {
 
+namespace {
+    constexpr float kMinRowHeight = 19.f;
+
+    float clampf(float v, float lo, float hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+    }
+}
+
 HackMenu* HackMenu::create() {
     auto ret = new HackMenu();
     if (ret->init()) {
@@ -37,39 +45,54 @@ bool HackMenu::init() {
 
     auto winSize = CCDirector::sharedDirector()->getWinSize();
 
-    auto dim = CCLayerColor::create({0, 0, 0, 120});
+    auto dim = CCLayerColor::create({0, 0, 0, 110});
     dim->setContentSize(winSize);
     this->addChild(dim);
 
-    constexpr float panelW = 340.f;
-    constexpr float panelH = 430.f;
-    constexpr float rowH = 38.f;
+    const float margin = 8.f;
+    const float panelW = clampf(winSize.width * 0.55f, 220.f, 270.f);
 
-    m_panel = CCLayerColor::create({20, 22, 30, 235});
+    const float headerH = 34.f;
+    const float footerH = 44.f;
+    const int rows = static_cast<int>(Hack::_Count);
+
+    float available = winSize.height - margin * 2.f;
+    float rowH = (available - headerH - footerH) / static_cast<float>(rows);
+    rowH = clampf(rowH, kMinRowHeight, 30.f);
+
+    float contentH = headerH + footerH + rowH * static_cast<float>(rows);
+    float panelH = clampf(contentH, 120.f, available);
+
+    float px = (winSize.width - panelW) / 2.f;
+    float py = (winSize.height - panelH) / 2.f;
+    px = clampf(px, margin, winSize.width - panelW - margin);
+    py = clampf(py, margin, winSize.height - panelH - margin);
+
+    m_panel = CCLayerColor::create({18, 20, 28, 240});
     m_panel->setContentSize({panelW, panelH});
-    m_panel->setPosition({winSize.width / 2 - panelW / 2, winSize.height / 2 - panelH / 2});
+    m_panel->setPosition({px, py});
     m_panel->setID("mh-panel"_spr);
     this->addChild(m_panel);
 
     auto title = CCLabelBMFont::create("MegaHack", "bigFont.fnt");
-    title->setScale(0.6f);
-    title->setPosition({panelW / 2, panelH - 20.f});
+    title->setScale(0.5f);
+    title->setPosition({panelW / 2.f, panelH - 14.f});
     title->setID("mh-title"_spr);
     m_panel->addChild(title);
 
-    auto hint = CCLabelBMFont::create("sandbox: editor playtest only", "chatFont.fnt");
-    hint->setScale(0.55f);
-    hint->setOpacity(140);
-    hint->setPosition({panelW / 2, panelH - 36.f});
+    auto hint = CCLabelBMFont::create("cheats: anywhere", "chatFont.fnt");
+    hint->setScale(0.45f);
+    hint->setOpacity(130);
+    hint->setPosition({panelW / 2.f, panelH - 27.f});
     hint->setID("mh-hint"_spr);
     m_panel->addChild(hint);
 
     auto closeSpr = CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png");
-    closeSpr->setScale(0.65f);
+    closeSpr->setScale(0.55f);
     auto closeBtn = CCMenuItemSpriteExtra::create(
         closeSpr, this, menu_selector(HackMenu::onClose)
     );
-    closeBtn->setPosition({panelW - 18.f, panelH - 18.f});
+    closeBtn->setPosition({panelW - 14.f, panelH - 14.f});
     closeBtn->setID("mh-close"_spr);
 
     auto closeMenu = CCMenu::create();
@@ -82,27 +105,31 @@ bool HackMenu::init() {
     rowMenu->setID("mh-rows"_spr);
     m_panel->addChild(rowMenu);
 
-    auto count = static_cast<int>(Hack::_Count);
-    float top = panelH - 58.f;
+    float listTop = panelH - headerH;
+    float listBottom = footerH;
+    float usable = listTop - listBottom;
+    float step = usable / static_cast<float>(rows);
 
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < rows; ++i) {
         auto hack = static_cast<Hack>(i);
         auto meta = mh::info(hack);
-        float y = top - rowH * static_cast<float>(i) - rowH / 2.f;
+        float y = listTop - step * (static_cast<float>(i) + 0.5f);
 
         auto label = CCLabelBMFont::create(meta->name, "bigFont.fnt");
-        label->setScale(0.4f);
+        label->setScale(0.36f);
         label->setAnchorPoint({0.f, 0.5f});
-        label->setPosition({14.f, y + 5.f});
+        label->setPosition({8.f, y + (step > 23.f ? 4.f : 0.f)});
         label->setID(fmt::format("mh-label-{}", meta->id));
         m_panel->addChild(label);
 
-        auto note = CCLabelBMFont::create(meta->note, "chatFont.fnt");
-        note->setScale(0.45f);
-        note->setAnchorPoint({0.f, 0.5f});
-        note->setOpacity(130);
-        note->setPosition({14.f, y - 8.f});
-        m_panel->addChild(note);
+        if (step > 23.f) {
+            auto note = CCLabelBMFont::create(meta->note, "chatFont.fnt");
+            note->setScale(0.38f);
+            note->setAnchorPoint({0.f, 0.5f});
+            note->setOpacity(115);
+            note->setPosition({8.f, y - 7.f});
+            m_panel->addChild(note);
+        }
 
         auto off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
         auto on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
@@ -110,8 +137,9 @@ bool HackMenu::init() {
             off, on, this, menu_selector(HackMenu::onToggle)
         );
         toggle->toggle(mh::enabled(hack));
+        toggle->setScale(0.7f);
         toggle->setTag(i);
-        toggle->setPosition({panelW - 30.f, y});
+        toggle->setPosition({panelW - 20.f, y});
         toggle->setID(fmt::format("mh-toggle-{}", meta->id));
         rowMenu->addChild(toggle);
     }
@@ -121,26 +149,27 @@ bool HackMenu::init() {
     btnMenu->setID("mh-replay-menu"_spr);
     m_panel->addChild(btnMenu);
 
-    auto makeBtn = [&](char const* caption, float x, SEL_MenuHandler sel, char const* id) {
-        auto spr = ButtonSprite::create(caption, "bigFont.fnt", "GJ_button_04.png", 0.45f);
-        auto btn = CCMenuItemSpriteExtra::create(spr, this, sel);
-        btn->setPosition({x, 34.f});
-        btn->setID(id);
-        btnMenu->addChild(btn);
-    };
-
-    makeBtn("REC", 62.f, menu_selector(HackMenu::onRecord), "mh-rec-btn"_spr);
-    makeBtn("PLAY", 170.f, menu_selector(HackMenu::onPlay), "mh-play-btn"_spr);
-    makeBtn("SAVE", 278.f, menu_selector(HackMenu::onSave), "mh-save-btn"_spr);
+    float btnY = footerH - 24.f;
+    makeSmallButton(btnMenu, "REC", panelW * 0.18f, btnY, menu_selector(HackMenu::onRecord), "mh-rec-btn"_spr);
+    makeSmallButton(btnMenu, "PLAY", panelW * 0.5f, btnY, menu_selector(HackMenu::onPlay), "mh-play-btn"_spr);
+    makeSmallButton(btnMenu, "SAVE", panelW * 0.82f, btnY, menu_selector(HackMenu::onSave), "mh-save-btn"_spr);
 
     auto status = CCLabelBMFont::create(mhr::statusText().c_str(), "chatFont.fnt");
-    status->setScale(0.55f);
-    status->setOpacity(160);
-    status->setPosition({panelW / 2, 12.f});
+    status->setScale(0.45f);
+    status->setOpacity(150);
+    status->setPosition({panelW / 2.f, 10.f});
     status->setID("mh-replay-status"_spr);
     m_panel->addChild(status);
 
     return true;
+}
+
+void HackMenu::makeSmallButton(CCMenu* menu, char const* caption, float x, float y, SEL_MenuHandler sel, char const* id) {
+    auto spr = ButtonSprite::create(caption, "bigFont.fnt", "GJ_button_04.png", 0.35f);
+    auto btn = CCMenuItemSpriteExtra::create(spr, this, sel);
+    btn->setPosition({x, y});
+    btn->setID(id);
+    menu->addChild(btn);
 }
 
 void HackMenu::onRecord(CCObject*) {
@@ -170,7 +199,7 @@ void HackMenu::onToggle(CCObject* sender) {
     mh::setEnabled(hack, nowOn);
 
     if ((hack == Hack::Noclip || hack == Hack::Bot) && nowOn && !mh::sandboxActive()) {
-        Notification::create("Applies only in an editor playtest", NotificationIcon::Info)->show();
+        Notification::create("Cheats anywhere is off: editor only", NotificationIcon::Info)->show();
     }
 }
 

@@ -14,6 +14,8 @@ public:
 protected:
     bool init();
 
+    void makeSmallButton(CCMenu* menu, char const* caption, float x, float y, SEL_MenuHandler sel, char const* id);
+
     void onToggle(CCObject* sender);
     void onRecord(CCObject* sender);
     void onPlay(CCObject* sender);
