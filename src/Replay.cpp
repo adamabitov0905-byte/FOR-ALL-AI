@@ -12,24 +12,30 @@ namespace {
     bool g_recording = false;
     bool g_playing = false;
 
-    std::filesystem::path replayDir() {
+    auto replayDir() {
         auto dir = Mod::get()->getSaveDir() / "replays";
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
+        (void)utils::file::createDirectoryAll(dir);
         return dir;
     }
 
-    std::filesystem::path lastReplayPath() {
+    auto lastReplayPath() {
         return replayDir() / "last.mhr";
     }
 
     std::string serialize(std::vector<Frame> const& frames) {
-        std::string out;
-        out += "mhr1\n";
+        std::string out = "mhr1\n";
         for (auto const& f : frames) {
             out += fmt::format("{};{};{}\n", f.frame, f.button, f.down ? 1 : 0);
         }
         return out;
+    }
+
+    int safeInt(std::string const& s, int fallback) {
+        try {
+            return std::stoi(s);
+        } catch (...) {
+            return fallback;
+        }
     }
 
     std::vector<Frame> parse(std::string const& text) {
@@ -52,18 +58,18 @@ namespace {
             if (!std::getline(ls, c, ';')) continue;
 
             Frame f;
-            if (!utils::numFromString<int>(a).isOk()) continue;
-            f.frame = utils::numFromString<int>(a).unwrap();
-            f.button = utils::numFromString<int>(b).unwrapOrDefault(0);
+            f.frame = safeInt(a, 0);
+            f.button = safeInt(b, 0);
             f.down = c != "0";
             frames.push_back(f);
         }
         return frames;
     }
 
-    void saveTo(std::filesystem::path const& path) {
+    void saveTo(std::string const& fileName) {
+        auto path = replayDir() / fileName;
         auto res = utils::file::writeString(path, serialize(g_frames));
-        if (!res) {
+        if (!res.isOk()) {
             Notification::create("Replay save failed", NotificationIcon::Error)->show();
         }
     }
@@ -73,7 +79,7 @@ bool recording() { return g_recording; }
 bool playing() { return g_playing; }
 
 bool hasReplay() {
-    return std::filesystem::exists(lastReplayPath());
+    return utils::file::readString(lastReplayPath()).isOk();
 }
 
 void beginRecording() {
@@ -91,10 +97,8 @@ void endRecording(bool save) {
 
     if (!save || g_frames.empty()) return;
 
-    saveTo(lastReplayPath());
-
-    auto stamp = fmt::format("replay-{}.mhr", static_cast<long long>(std::time(nullptr)));
-    saveTo(replayDir() / stamp);
+    saveTo("last.mhr");
+    saveTo(fmt::format("replay-{}.mhr", static_cast<long long>(std::time(nullptr))));
 
     Notification::create(
         fmt::format("Replay saved: {} inputs", g_frames.size()),
@@ -103,14 +107,9 @@ void endRecording(bool save) {
 }
 
 bool beginPlayback() {
-    if (!hasReplay()) {
-        Notification::create("No replay found", NotificationIcon::Warning)->show();
-        return false;
-    }
-
     auto txt = utils::file::readString(lastReplayPath());
-    if (!txt) {
-        Notification::create("Replay read failed", NotificationIcon::Error)->show();
+    if (!txt.isOk()) {
+        Notification::create("No replay found", NotificationIcon::Warning)->show();
         return false;
     }
 
